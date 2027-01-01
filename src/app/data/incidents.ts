@@ -1,0 +1,13 @@
+// [year, title, what happened, lesson to take, related lesson id, icon name from core/icons.ts]
+export const incidents: [year: string, title: string, what: string, takeaway: string, lessonId: string, icon: string][] = [
+  ['1932', 'Enigma is cracked', 'Polish mathematicians worked out the wiring of Germany’s Enigma machine and began reading its messages. Their work later gave Bletchley Park a head start.', 'Operator habits and repeated patterns can undo a strong machine.', 'shared-key', 'key'],
+  ['1988', 'The Morris worm', 'A self-copying program spread across the early internet through known flaws and weak passwords. A mistake made it re-infect machines until they stalled.', 'Connected systems fail together, so response has to be shared too.', 'layers', 'worm'],
+  ['2010', 'Stuxnet is found', 'Researchers uncovered malware built to damage uranium centrifuges in Iran while showing operators normal readings.', 'Software can break physical things, even on isolated networks.', 'grid', 'factory'],
+  ['2011', 'DigiNotar collapses', 'Intruders at a Dutch certificate authority issued false certificates, including one for Google. Browsers withdrew their trust and the company went bankrupt.', 'One careless authority can endanger everybody.', 'certificates', 'certificate'],
+  ['2014', 'Heartbleed', 'A missing length check in the OpenSSL library let anyone ask a server for more data than they should get, leaking scraps of its memory.', 'Sound mathematics still depends on careful code.', 'https', 'heart'],
+  ['2016', 'The Mirai botnet', 'Cameras and routers still using factory passwords were recruited into an army that flooded targets, including a DNS provider used by many large sites.', 'Default passwords are public passwords.', 'passwords', 'camera'],
+  ['2017', 'WannaCry', 'Ransomware raced between Windows computers and disrupted hospitals in the UK. Microsoft had released a fix about two months earlier.', 'An available patch only helps once it is installed.', 'ransomware', 'hospital'],
+  ['2020', 'SolarWinds', 'Attackers slipped a back door into signed updates of a network management product, which thousands of organisations then installed.', 'You also inherit the security of your suppliers.', 'threat-model', 'package'],
+  ['2021', 'Colonial Pipeline', 'A ransomware gang entered through an old remote-access account with no second factor. The company halted a major US fuel pipeline for several days.', 'Close unused accounts, and require a second factor.', 'second-factor', 'fuel'],
+  ['2021', 'Log4Shell', 'A popular Java logging library could be made to fetch and run remote code simply by getting it to log a crafted line of text.', 'Data treated as instructions, yet again.', 'injection', 'log'],
+];

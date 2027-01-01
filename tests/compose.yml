@@ -1,0 +1,8 @@
+# Runs the downloadable scripts in a throwaway Debian container: npm run test:scripts
+name: cyber-learner-tests
+services:
+  scripts:
+    image: debian:stable-slim
+    network_mode: none
+    volumes: ["..:/repo:ro"]
+    command: bash /repo/tests/scripts.sh

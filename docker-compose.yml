@@ -1,0 +1,8 @@
+name: cyber-learner
+services:
+  web:
+    build: .
+    image: cyber-learner:latest
+    ports: ["${PORT:-8080}:8080"]
+    network_mode: bridge # the shared default network, so no new one is needed
+    restart: unless-stopped
