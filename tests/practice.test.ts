@@ -6,6 +6,8 @@ import { answer, dueNow, empty, finish, merge, parse } from '../src/app/core/pro
 import { ApiError, explain, kindOf, Trouble } from '../src/app/core/problems';
 import { drawScene } from '../src/app/core/scene';
 import { complete, exec, file, makeWorld } from '../src/app/core/shell';
+import { checkHeaders } from '../src/app/core/header-check';
+import { defences } from '../src/app/data/defences';
 import { lessons } from '../src/app/data/lessons';
 import { missions } from '../src/app/data/missions';
 import { badges, finishedOn, paths } from '../src/app/data/paths';
@@ -108,6 +110,31 @@ test('every problem has words, an icon and a safe action', () => {
   assert.equal(explain(new ApiError('conflict', 'That email is taken.'), false).text, 'That email is taken.');
   assert.deepEqual([400, 401, 403, 404, 409, 429, 500, 502, 503, 504, 418].map((s) => kindOf(s, 'x')), ['input', 'expired', 'forbidden', 'missing', 'conflict', 'busy', 'server', 'unreachable', 'unreachable', 'unreachable', 'server']);
   assert.equal(kindOf(401, 'login'), 'credentials');
+});
+
+test('defend: topics are complete and their code is valid JavaScript', () => {
+  const Code = Object.getPrototypeOf(async () => undefined).constructor;
+  for (const d of defences) {
+    drawable(d, d.attack.scene, d.id); drawable(d, d.fix.scene, d.id); assert.ok(icons[d.icon], d.id);
+    d.lessons.forEach((l) => assert.ok(lessons.some((x) => x.id === l), `${d.id}: ${l}`));
+    assert.ok(d.attack.wire.some((w) => w.mark === 'bad') && d.fix.wire.some((w) => w.mark === 'good') && d.rules.length >= 3 && d.plain, d.id);
+    for (const code of [d.attack.node, d.fix.node]) assert.doesNotThrow(() => new Code(code.replace(/^import .*$/gm, '')), `${d.id}: ${code}`);
+  }
+});
+
+test('header checker', () => {
+  const run = (t: string) => checkHeaders(t), names = (t: string, level: string) => run(t).findings.filter((f) => f.level === level).map((f) => f.header);
+  assert.equal(run('').kind, 'nothing'); assert.equal(run('hello there').kind, 'nothing');
+  const req = 'GET / HTTP/1.1\nHost: a\nHost: b\nX-Role: admin\nContent-Length: 3\nTransfer-Encoding: chunked\nX-Forwarded-For: 1.2.3.4';
+  assert.equal(run(req).kind, 'request'); assert.deepEqual(names(req, 'bad').sort(), ['content-length + transfer-encoding', 'host', 'x-role']); assert.deepEqual(names(req, 'warn'), ['x-forwarded-for']);
+  assert.deepEqual(names('GET / HTTP/1.1\nHost: a\nX-Request-Id: 7\nAccept: */*', 'bad'), []);
+  assert.deepEqual(names('GET / HTTP/1.1\nHost : a', 'bad'), ['Host']); assert.deepEqual(names('GET / HTTP/1.1\nHost: a\nX-Next: a%0d%0aSet-Cookie: b', 'bad'), ['x-next']);
+  const res = 'HTTP/1.1 200 OK\r\nSet-Cookie: sessionid=1; Path=/\r\nSet-Cookie: theme=dark; HttpOnly; Secure; SameSite=Lax\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Credentials: true\r\nServer: nginx/1.18.0';
+  assert.equal(run(res).kind, 'response'); assert.deepEqual(names(res, 'bad'), ['set-cookie: sessionid', 'access-control-allow-origin']); assert.ok(names(res, 'warn').includes('server')); assert.deepEqual(names(res, 'good'), ['set-cookie: theme']);
+  const safe = "HTTP/2 200\nContent-Security-Policy: default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'\nX-Content-Type-Options: nosniff\nStrict-Transport-Security: max-age=1\nServer: nginx";
+  assert.deepEqual(run(safe).findings.map((f) => f.level), ['good']);
+  assert.ok(names(safe.replace("default-src 'self'", "default-src 'self' 'unsafe-inline'"), 'warn').includes('content-security-policy'));
+  for (const d of ['GET / HTTP/1.1\nHost: a\nX-Role: x\nX-Original-URL: /\nAuthorization: Basic x\nOrigin: null', res, req]) for (const f of run(d).findings) if (f.topic) assert.ok(defences.some((x) => x.id === f.topic), f.topic);
 });
 
 test('progress: reviews, merging and backup files', () => {

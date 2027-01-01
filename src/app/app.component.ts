@@ -50,7 +50,7 @@ export class AppComponent {
   readonly progress = inject(ProgressService);
   readonly pages = computed(() => [
     { path: '', label: 'Line map', icon: 'map' }, { path: 'paths', label: 'Paths', icon: 'route' },
-    { path: 'practice', label: 'Practice', icon: 'practice' }, { path: 'incidents', label: 'History', icon: 'history' },
+    { path: 'practice', label: 'Practice', icon: 'practice' }, { path: 'defend', label: 'Defend', icon: 'shield' }, { path: 'incidents', label: 'History', icon: 'history' },
     ...(this.account.teaches() ? [{ path: 'class', label: 'Classes', icon: 'class' }] : []),
   ]);
   readonly initials = computed(() => (this.account.user()?.name ?? '').split(/\s+/).filter(Boolean).map((w) => [...w][0]).slice(0, 2).join('').toUpperCase());

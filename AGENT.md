@@ -27,6 +27,7 @@ Start here, then read [memory.md](memory.md) for current state and next steps.
 | `src/app/data/lessons-more.ts` | Kubernetes, Windows, email, mobile |
 | `src/app/data/missions.ts`, `src/app/core/shell.ts` | Terminal missions; the simulated Linux shell they run on |
 | `src/app/data/scenarios.ts` | Branching incidents for the simulator |
+| `src/app/data/defences.ts`, `src/app/core/header-check.ts` | Defend section: attack and fix for each topic; the header checker |
 | `src/app/data/paths.ts`, `src/app/core/items.ts` | Learning paths and badges; lookup of everything that can be finished |
 | `src/app/core/progress.ts`, `progress.service.ts`, `account.service.ts` | Progress rules; storage; sign-in and sync |
 | `src/app/core/api.service.ts`, `loading.service.ts`, `problems.ts`, `problem.service.ts` | Calls with retry; the page-covering loader; error texts; error dialogs |

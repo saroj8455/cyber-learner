@@ -36,6 +36,7 @@ Only Bootstrap's grid and utilities stylesheets are loaded (see `angular.json`).
 | `#/` | Line map and search |
 | `#/lesson/<id>/<step>` | A lesson step. The step after the last one is the check question |
 | `#/practice` | Hub for missions, incidents, review, quiz and labs |
+| `#/defend`, `#/defend/<topic>` | Header checker and topics; one topic with attack and fix |
 | `#/mission/<id>` | Terminal mission |
 | `#/simulator/<id>` | Simulated incident |
 | `#/review`, `#/quiz`, `#/labs` | Other practice |

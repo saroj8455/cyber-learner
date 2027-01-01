@@ -6,7 +6,7 @@ _Last updated: 2027-01-02_
 
 ## State
 
-Version 3.0 is on branch `feature/practice-and-accounts`, pushed to GitHub but not merged into `main` yet. It adds 5 terminal missions, 3 simulated incidents, 12 lessons (51 in total, 15 lines), learning paths with badges and certificates, smart review, progress backup files, accounts, and classes for teachers. `main` on GitHub holds version 2.1.
+Version 3.0 is on `main`. It added 5 terminal missions, 3 simulated incidents, 12 lessons (51 in total, 15 lines), a Defend section on headers, cookies and traffic with a header checker, learning paths with badges and certificates, smart review, progress backup files, accounts, and classes for teachers.
 
 ## Decisions
 
@@ -51,3 +51,4 @@ Version 3.0 is on branch `feature/practice-and-accounts`, pushed to GitHub but n
 - 2027-01-01: Put the project in git and published it at https://github.com/saroj8455/cyber-learner (public, branch `main`).
 - 2027-01-01: Added practice missions, incident simulator, paths, review, accounts and classes with PostgreSQL, and demo account chips on the sign-in page.
 - 2027-01-01: Added the global loader, automatic retry and error dialogs, and an account menu with Sign out in the top bar.
+- 2027-01-02: Added the Defend section (`#/defend`), and merged everything into `main`.

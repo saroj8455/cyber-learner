@@ -13,7 +13,7 @@ import { IconComponent } from './icon.component';
       <div class="d-flex flex-wrap align-items-center gap-2">
         <app-icon [name]="step().file ? 'doc' : 'term'" /><span class="caption flex-grow-1 text-break">{{ step().file || 'Shell' }}</span>
         @if (step().script; as s) { <a mat-stroked-button [href]="'scripts/' + s" download><app-icon name="download" />Download {{ s }}</a> }
-        @if (!step().nocopy) { <button mat-stroked-button id="copy" (click)="copy()"><app-icon name="copy" />Copy</button> }
+        @if (!step().nocopy) { <button mat-stroked-button (click)="copy()"><app-icon name="copy" />Copy</button> }
       </div>
       <pre #source tabindex="0">{{ step().code }}</pre>
       @if (step().out) { <p class="mt-3 mb-0">Example output</p><pre class="out" tabindex="0">{{ step().out }}</pre> }

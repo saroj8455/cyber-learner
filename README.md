@@ -5,6 +5,7 @@ From beginner to advanced:
 
 - **51 lessons** on 15 lines, each a moving diagram: Linux, the web, email, mobile, Windows, Kubernetes, incident response and more
 - **5 terminal missions** on a simulated Linux server, with a diagram that changes as you fix it
+- **Defend**: ten topics on headers, cookies, sessions and network traffic, each with the attack, the fix in Node.js and the steps for any language, plus a header checker
 - **3 incidents** where every decision changes what happens next
 - **Learning paths** with badges and a printable certificate, and **smart review** of questions you missed
 - **Optional accounts**: the same progress on every device, and classes for teachers

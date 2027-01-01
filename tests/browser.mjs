@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildSync } from 'esbuild';
 
-const bundle = buildSync({ stdin: { contents: "export * from './src/app/data/lessons'; export * from './src/app/data/missions'; export * from './src/app/data/scenarios';", resolveDir: '.' }, bundle: true, format: 'esm', write: false }).outputFiles[0].text;
-const { lessons, missions, scenarios } = await import('data:text/javascript;base64,' + Buffer.from(bundle).toString('base64'));
+const bundle = buildSync({ stdin: { contents: "export * from './src/app/data/lessons'; export * from './src/app/data/missions'; export * from './src/app/data/defences'; export * from './src/app/data/scenarios';", resolveDir: '.' }, bundle: true, format: 'esm', write: false }).outputFiles[0].text;
+const { lessons, missions, scenarios, defences } = await import('data:text/javascript;base64,' + Buffer.from(bundle).toString('base64'));
 
 const base = process.env.BASE || 'http://localhost:8080', shots = process.argv.slice(2).find((a) => !a.startsWith('--'));
 const exe = process.env.BROWSER || ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
@@ -120,7 +120,7 @@ async function small() {
   const t = await tab('phone', 375, 800, true);
   await sleep(1800); await t.shot('phone-home'); await t.go('#/lesson/open-wifi/3'); await sleep(5200); await t.shot('phone-lesson');
   await t.go('#/lesson/vm-privesc/2'); await sleep(4000); await t.run('scrollTo(0, 420)'); await t.shot('phone-code');
-  for (const p of ['labs', 'quiz', 'incidents', 'practice', 'mission/open-port', 'simulator/kind-invoice', 'paths', 'review', 'account', 'class', 'certificate/starter']) { await t.go('#/' + p); await sleep(800); await t.shot('phone-' + p.split('/')[0]); }
+  for (const p of ['labs', 'quiz', 'incidents', 'practice', 'defend', 'defend/session', 'mission/open-port', 'simulator/kind-invoice', 'paths', 'review', 'account', 'class', 'certificate/starter']) { await t.go('#/' + p); await sleep(800); await t.shot('phone-' + p.split('/')[0]); }
   t.end();
 }
 
@@ -162,6 +162,32 @@ async function twoTabs() {
   await finish(a, 'hashes'); await finish(b, 'layers');
   check(await b.run("['hashes', 'layers'].every(l => 'lesson:' + l in JSON.parse(localStorage.getItem('cl:progress')).done)"), 'one tab overwrote the progress of another');
   a.end(); b.end();
+}
+
+// Every defence topic, both sides, on a wide and a narrow screen.
+async function defend() {
+  const clipped = "[...document.querySelectorAll('#scene text')].filter(e => { const r = e.getBoundingClientRect(), b = document.querySelector('#scene').getBoundingClientRect(); return r.width && (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1); }).map(e => e.textContent).join()";
+  for (const [name, width] of [['defend', 1280], ['defend-phone', 375]]) {
+    const t = await tab(name, width, 950, false, width < 500);
+    for (const d of defences) {
+      await t.go('#/defend/' + d.id); await sleep(40);
+      for (const side of ['attack', 'fix']) {
+        await t.run(`document.querySelector('[data-side=${side}] button').click(); { const s = document.querySelector('#scene'); if (!s.animationsPaused()) s.setCurrentTime(20); }`); await sleep(60);
+        const cut = await t.run(clipped); check(!cut, `${name} ${d.id}/${side}: clipped ${cut}`);
+        check((await t.run("document.querySelector('.text p').textContent")) === d[side].summary, `${d.id}/${side}: wrong text`);
+        check((await t.run('document.documentElement.scrollWidth - innerWidth')) <= 0, `${name} ${d.id}/${side}: page too wide`);
+        check(await t.run("(() => { const l = [...document.querySelectorAll('.traffic > div')].map(e => e.getBoundingClientRect().top); return l.every((y, i) => !i || y > l[i - 1]); })()"), `${name} ${d.id}/${side}: traffic lines are not below each other`);
+      }
+      if (width > 500 && d.id === 'session') { await t.run("document.querySelector('[data-side=attack] button').click()"); await sleep(1500); await t.shot('defence'); await t.run("document.querySelector('[data-side=fix] button').click(); document.querySelector('.traffic').scrollIntoView()"); await sleep(500); await t.shot('defence-fix'); }
+    }
+    if (width > 500) {
+      await t.run("document.querySelector('[data-language=plain] button').click()"); await sleep(60); check(/any language/.test(await t.run("document.querySelector('.code .caption').textContent")), 'language switch');
+      await t.go('#/defend'); await sleep(900); await t.shot('defend');
+      check((await t.run("document.querySelectorAll('.findings .bad').length")) === 2, 'checker: risky answer'); await t.run("document.getElementById('try-safe').click()"); await sleep(60);
+      check((await t.run("document.querySelectorAll('.findings .bad, .findings .warn').length")) === 0, 'checker: safe answer'); await t.run("document.getElementById('try-request').click(); document.getElementById('checker').scrollIntoView()"); await sleep(300); await t.shot('checker');
+    }
+    t.end();
+  }
 }
 
 // The loader and the error dialogs, with a pretend server so that every failure can be staged.
@@ -237,7 +263,7 @@ async function accounts() {
 
 const half = Math.ceil(lessons.length / 2);
 if (part !== 'pages') await Promise.all([walk('wide', lessons.slice(0, half), 1280, false), walk('wide-still', lessons.slice(half), 1280, true), walk('narrow-still', lessons.slice(0, half), 375, true), walk('narrow', lessons.slice(half), 375, false)]);
-if (part !== 'lessons') { await Promise.all([interact(), small(), practise(), waiting()]); await twoTabs(); await accounts(); }
+if (part !== 'lessons') { await Promise.all([interact(), small(), practise(), waiting(), defend()]); await twoTabs(); await accounts(); }
 clearTimeout(giveUp);
 const closed = new Promise((r) => { proc.once('exit', r); }); proc.kill(); await closed; await sleep(300);
 try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* temp folder; the OS cleans it */ }

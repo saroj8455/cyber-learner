@@ -42,6 +42,14 @@ Check the state of the server, not the exact command, so that other correct solu
 
 In `src/app/data/scenarios.ts`. Each stage has two or three choices, and exactly one is marked `best`. `effect` changes damage, evidence and trust, in that order. Wrong choices should be tempting and have believable results. `npm test` walks every route: the best must score 90 or more.
 
+## Defend topics
+
+In `src/app/data/defences.ts`. Each topic has two sides, `attack` and `fix`, with a summary, a diagram step, the traffic (`wire`) and Node.js code. `plain` holds the same logic without a language, `proxy` an optional nginx setting.
+
+Show an attack only as far as a defender needs to recognise it: no working exploits. Vulnerable code has no Copy button. `npm test` checks that all Node.js code can be parsed, but not that it works, so try it.
+
+The checker in `src/app/core/header-check.ts` runs in the browser only. Pasted headers must never be sent or stored.
+
 ## Paths
 
 In `src/app/data/paths.ts`. Items use the keys of saved progress, such as `lesson:https`. Adding an item to a path takes the certificate away from people who had finished it, so prefer a new path.

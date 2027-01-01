@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { ActivatedRouteSnapshot, Router, Routes, UrlSegment } from '@angular/router';
 import { LoadingService } from './core/loading.service';
 import { lessons } from './data/lessons';
+import { defences } from './data/defences';
 import { missions } from './data/missions';
 import { paths } from './data/paths';
 import { scenarios } from './data/scenarios';
@@ -30,6 +31,8 @@ const pages: Routes = [
   { path: 'labs', title: site('Labs'), loadComponent: () => import('./pages/labs.component').then((m) => m.LabsComponent) },
   { path: 'quiz', title: site('Quiz'), loadComponent: () => import('./pages/quiz.component').then((m) => m.QuizComponent) },
   { path: 'incidents', title: site('Incidents'), loadComponent: () => import('./pages/incidents.component').then((m) => m.IncidentsComponent) },
+  { path: 'defend', title: site('Defend'), loadComponent: () => import('./pages/defend.component').then((m) => m.DefendComponent) },
+  { path: 'defend/:id', ...oneOf(defences), loadComponent: () => import('./pages/defence.component').then((m) => m.DefenceComponent) },
   { path: 'practice', title: site('Practice'), loadComponent: () => import('./pages/practice.component').then((m) => m.PracticeComponent) },
   { path: 'mission/:id', ...oneOf(missions), loadComponent: () => import('./pages/mission.component').then((m) => m.MissionComponent) },
   { path: 'simulator/:id', ...oneOf(scenarios), loadComponent: () => import('./pages/simulator.component').then((m) => m.SimulatorComponent) },
