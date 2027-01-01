@@ -1,8 +1,44 @@
 name: cyber-learner
+
 services:
   web:
     build: .
     image: cyber-learner:latest
-    ports: ["${PORT:-8080}:8080"]
-    network_mode: bridge # the shared default network, so no new one is needed
+    # Only this computer can connect. BIND=0.0.0.0 opens it to your network: read docs/docker.md first.
+    ports: ["${BIND:-127.0.0.1}:${PORT:-8080}:8080"]
+    depends_on: { api: { condition: service_healthy } }
     restart: unless-stopped
+
+  api:
+    build: ./server
+    image: cyber-learner-api:latest
+    environment:
+      PGHOST: db
+      PGUSER: cyberlearner
+      PGDATABASE: cyberlearner
+      PGPASSWORD: ${DB_PASSWORD:-local-development-only}
+      SEED_DEMO: ${SEED_DEMO:-true}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    depends_on: { db: { condition: service_healthy } }
+    restart: unless-stopped
+
+  db: # no published port: only the api can reach it
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: cyberlearner
+      POSTGRES_DB: cyberlearner
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-local-development-only}
+    volumes: ["db-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cyberlearner -h 127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  db-data:
+
+networks:
+  default: # a fixed range, because Docker's automatic ones can run out
+    ipam: { config: [{ subnet: "${SUBNET:-10.213.77.0/28}" }] }

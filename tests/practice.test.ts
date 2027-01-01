@@ -1,0 +1,111 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { icons } from '../src/app/core/icons';
+import { answer, dueNow, empty, finish, merge, parse } from '../src/app/core/progress';
+import { drawScene } from '../src/app/core/scene';
+import { complete, exec, file, makeWorld } from '../src/app/core/shell';
+import { lessons } from '../src/app/data/lessons';
+import { missions } from '../src/app/data/missions';
+import { badges, finishedOn, paths } from '../src/app/data/paths';
+import { START, scenarios, score, clock } from '../src/app/data/scenarios';
+
+const drawable = (d: any, step: any, name: string) => {
+  const has = (id: string) => assert.ok(d.nodes[id], `${name}: unknown node ${id}`);
+  const linked = new Set(d.links.map((p: string[]) => [...p].sort().join()));
+  for (const [x, y, icon] of Object.values<any>(d.nodes)) { assert.ok(icons[icon], `${name}: icon ${icon}`); assert.ok(x >= 60 && x <= 740 && y >= 80 && y <= 340, `${name}: node outside canvas`); }
+  for (const k of ['hot', 'bad', 'ok', 'off']) (step[k] || []).forEach(has);
+  Object.keys(step.note || {}).forEach(has);
+  for (const [a, b, text] of step.send || []) { assert.ok(linked.has([a, b].sort().join()), `${name}: no link ${a}-${b}`); assert.ok(text.length <= 14, `${name}: ${text}`); }
+  assert.doesNotMatch(drawScene(d, { title: '', body: '', ...step }, false, true), /undefined|NaN/);
+};
+
+test('every mission can be finished with the commands it teaches', () => {
+  for (const m of missions) {
+    assert.ok(lessons.some((l) => l.id === m.lesson) && icons[m.icon], m.id);
+    const w = m.world(), met = m.goals.map((g) => g.met(w));
+    assert.ok(met.every((x) => !x), `${m.id}: a goal is met before starting`);
+    drawable(m, m.view(met), m.id);
+    m.goals.forEach((g, i) => {
+      const pid = w.procs.at(-1)?.pid, r = exec(w, g.command.replace('PID', String(pid)));
+      assert.equal(r.err, '', `${m.id} goal ${i + 1}: ${r.err}`);
+      assert.ok(g.met(w), `${m.id} goal ${i + 1} not met by: ${g.command}\n${r.out}`);
+      met[i] = true;
+      drawable(m, m.view([...met]), `${m.id} after ${i + 1}`);
+    });
+  }
+});
+
+test('a miner comes back until its cause is removed', () => {
+  const w = missions.find((m) => m.id === 'it-came-back')!.world(), running = () => w.procs.length;
+  exec(w, 'sudo kill 4812'); assert.equal(running(), 1);
+  exec(w, 'sudo rm /etc/cron.d/dbus-helper'); exec(w, `sudo kill ${w.procs[0].pid}`); assert.equal(running(), 0);
+});
+
+test('shell: pipes, quotes, redirection and globs', () => {
+  const w = makeWorld({ '/home/deploy/a.txt': { owner: 'deploy', text: 'b 2\na 10\nb 2\n' }, '/home/deploy/c d.txt': { owner: 'deploy', text: 'x\n' } });
+  const out = (l: string) => { const r = exec(w, l); return r.err ? 'ERR ' + r.err : r.out; };
+  assert.equal(out('sort a.txt | uniq -c'), '      1 a 10\n      2 b 2\n');
+  assert.equal(out("awk '{print $2}' a.txt | sort -n | tail -1"), '10\n');
+  assert.equal(out('cat "c d.txt"'), 'x\n'); assert.equal(out('ls *.txt'), 'a.txt  c d.txt\n');
+  assert.equal(out('echo hi > n && cat n && echo more >> n ; wc -l n'), 'hi\n2\n');
+  assert.equal(out('grep -c b a.txt'), '2\n'); assert.equal(out('grep zzz a.txt || echo none'), 'none\n');
+  assert.equal(out('cat nope 2>/dev/null || echo gone'), 'gone\n');
+  assert.equal(out("grep -E 'a|x' a.txt"), 'a 10\n'); assert.equal(out('cut -d " " -f 2 a.txt | head -n 1'), '2\n');
+  for (const odd of ['|', 'ls |', 'echo "x', '>', 'ls && && ls', 'constructor', '$(ls)', 'find . -perm', 'chmod zz a.txt', 'grep "(" a.txt', 'grep -E "(" a.txt', 'sudo', 'kill abc', '   ', 'ls > /nodir/x']) assert.doesNotThrow(() => exec(w, odd), odd);
+  assert.deepEqual(complete(w, 'cat a').line, 'cat a.txt '); assert.equal(complete(w, 'hist').line, 'history ');
+});
+
+test('shell: permissions', () => {
+  const w = makeWorld({ '/srv/x': { mode: 0o600, text: 'secret\n' }, '/srv/d/y': { text: 'y\n' } });
+  assert.match(exec(w, 'cat /srv/x').err, /Permission denied/); assert.equal(exec(w, 'sudo cat /srv/x').out, 'secret\n');
+  assert.match(exec(w, 'sudo echo hi > /srv/x').err, /Permission denied/, 'the redirect runs without sudo');
+  assert.match(exec(w, 'rm /srv/x').err, /Permission denied/); assert.match(exec(w, 'chmod 777 /srv/x').err, /not permitted/);
+  exec(w, 'sudo chmod 4755 /srv/x'); assert.match(exec(w, 'ls -l /srv/x').out, /^-rwsr-xr-x/);
+  exec(w, 'sudo chmod go-rx,u=rw /srv/x'); assert.equal(w.files['/srv/x'].mode & 0o777, 0o600);
+  exec(w, 'sudo rm -r /srv/d'); assert.ok(!w.files['/srv/d/y']); assert.match(exec(w, 'sudo rm -rf /').err, /refusing/);
+  assert.equal(file({ dir: true }).mode, 0o755);
+});
+
+test('every incident route ends, and good choices score well', () => {
+  for (const s of scenarios) {
+    s.lessons.forEach((id) => assert.ok(lessons.some((l) => l.id === id), `${s.id}: lesson ${id}`));
+    const reached = new Set<string>(), totals: number[] = [];
+    const walk = (id: string, m: number[], best: boolean, depth: number) => {
+      const st = s.stages[id]; assert.ok(st, `${s.id}: no stage ${id}`); assert.ok(depth < 12, `${s.id}: loop`); reached.add(id);
+      drawable(s, st.scene, `${s.id}/${id}`);
+      assert.equal(st.choices.filter((c) => c.best).length, 1, `${s.id}/${id}: needs one best choice`);
+      for (const c of st.choices) {
+        const now = m.map((v, i) => Math.min(100, Math.max(0, v + c.effect[i])));
+        if (c.next) walk(c.next, now, best && !!c.best, depth + 1); else { totals.push(score(now)); if (best && c.best) assert.ok(score(now) >= 90, `${s.id}: best route scores ${score(now)}`); }
+      }
+    };
+    walk(s.first, START, true, 0);
+    assert.equal(reached.size, Object.keys(s.stages).length, `${s.id}: unreachable stage`);
+    assert.ok(Math.min(...totals) < 30, `${s.id}: worst route scores ${Math.min(...totals)}`);
+  }
+  assert.equal(clock('23:50', 20), 'Day 2, 00:10');
+});
+
+test('paths and demo accounts use real items', () => {
+  const real = new Set([...lessons.map((l) => `lesson:${l.id}`), ...missions.map((m) => `mission:${m.id}`), ...scenarios.map((s) => `incident:${s.id}`)]);
+  for (const p of paths) { assert.equal(new Set(p.items).size, p.items.length, p.id); p.items.forEach((i) => assert.ok(real.has(i), `${p.id}: ${i}`)); }
+  badges.forEach((b) => { assert.ok(icons[b.icon], b.id); assert.equal(b.has(empty()), false, b.id); });
+  const seed = readFileSync('server/seed.js', 'utf8'), names = new Set([...real].map((r) => r.split(':')[1]));
+  const block = seed.slice(seed.indexOf('const starter'), seed.indexOf('export const people'));
+  for (const [, id] of block.matchAll(/'([a-z-]+)'/g)) assert.ok(names.has(id), `seed: ${id}`);
+  let p = empty(); for (const i of paths[0].items) { assert.equal(finishedOn(paths[0], p), null); p = finish(p, i); } assert.ok(finishedOn(paths[0], p));
+});
+
+test('progress: reviews, merging and backup files', () => {
+  const day = (n: number) => new Date(Date.UTC(2027, 0, 1) + n * 86400000);
+  let p = answer(empty(), 'https', true, day(0)); assert.deepEqual(p.reviews, {});
+  p = answer(p, 'https', false, day(0)); assert.deepEqual(dueNow(p, day(0.5)), []); assert.deepEqual(dueNow(p, day(1)), ['https']);
+  assert.equal(answer(p, 'https', true, day(0.5)), p, 'too early does not count');
+  let t = 1; for (let box = 1; box <= 5; box++) { p = answer(p, 'https', true, day(t)); assert.equal(p.reviews['https'].box, box); t += 40; }
+  assert.equal(p.reviews['https'].due, null);
+  const a = finish(empty(), 'quiz:best', 40, day(0)), b = finish(finish(empty(), 'quiz:best', 90, day(3)), 'lesson:https', undefined, day(2));
+  assert.deepEqual(merge(a, b), { v: 1, done: { 'quiz:best': { at: day(0).toISOString(), score: 90 }, 'lesson:https': { at: day(2).toISOString() } }, reviews: {} });
+  assert.deepEqual(parse(JSON.stringify(merge(a, p))), merge(a, p));
+  for (const t of ['', '[]', 'null', '{"v":2}', '{"v":1,"done":{"x":{}},"reviews":{}}', '{"v":1,"done":{"lesson:a":{"at":"no"}},"reviews":{}}', '{"v":1,"done":{},"reviews":{"a":{"box":99,"due":null,"at":"2027-01-01"}}}']) assert.throws(() => parse(t), t);
+});

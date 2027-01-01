@@ -1,6 +1,6 @@
 # Adding or editing lessons
 
-Concept lessons live in `src/app/data/lessons.ts`, hands-on ones in `src/app/data/lessons-ops.ts`. Add an object to a line's `lessons` list and it appears on the map, in search and in the quiz. A line can hold up to four lessons.
+Concept lessons live in `src/app/data/lessons.ts`, hands-on ones in `src/app/data/lessons-ops.ts` and `lessons-more.ts`. Add an object to a line's `lessons` list and it appears on the map, in search and in the quiz. A line can hold up to four lessons.
 
 ```js
 {
@@ -31,6 +31,24 @@ Concept lessons live in `src/app/data/lessons.ts`, hands-on ones in `src/app/dat
 - **script**: a file in `public/scripts/` offered as a download. Add tests for it in `tests/scripts.sh`.
 - **nocopy**: hides the Copy button on a harmful example.
 - **quiz**: always put the correct answer second, straight after the question. Answers are shuffled on screen.
+
+## Missions
+
+In `src/app/data/missions.ts`. Each goal has the task (`text`), the reason (`why`, shown in Guided mode), a `hint`, a `command` that solves it, and `met(world)`, which checks the result.
+
+Check the state of the server, not the exact command, so that other correct solutions count. Use `world.seen` when the goal is to find something. `npm test` plays every mission with its own commands.
+
+## Incidents
+
+In `src/app/data/scenarios.ts`. Each stage has two or three choices, and exactly one is marked `best`. `effect` changes damage, evidence and trust, in that order. Wrong choices should be tempting and have believable results. `npm test` walks every route: the best must score 90 or more.
+
+## Paths
+
+In `src/app/data/paths.ts`. Items use the keys of saved progress, such as `lesson:https`. Adding an item to a path takes the certificate away from people who had finished it, so prefer a new path.
+
+## Ids
+
+Never rename an id. Saved progress refers to it.
 
 ## Writing style
 

@@ -6,17 +6,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildSync } from 'esbuild';
 
-const bundle = buildSync({ entryPoints: ['src/app/data/lessons.ts'], bundle: true, format: 'esm', write: false }).outputFiles[0].text;
-const { lessons } = await import('data:text/javascript;base64,' + Buffer.from(bundle).toString('base64'));
+const bundle = buildSync({ stdin: { contents: "export * from './src/app/data/lessons'; export * from './src/app/data/missions'; export * from './src/app/data/scenarios';", resolveDir: '.' }, bundle: true, format: 'esm', write: false }).outputFiles[0].text;
+const { lessons, missions, scenarios } = await import('data:text/javascript;base64,' + Buffer.from(bundle).toString('base64'));
 
-const base = process.env.BASE || 'http://localhost:8080', shots = process.argv[2];
+const base = process.env.BASE || 'http://localhost:8080', shots = process.argv.slice(2).find((a) => !a.startsWith('--'));
 const exe = process.env.BROWSER || ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
 if (!exe) throw new Error('No browser found. Set BROWSER to its path.');
 const dir = mkdtempSync(join(tmpdir(), 'cl-browser-'));
-const proc = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', 'about:blank'], { stdio: 'ignore' });
+const proc = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--inprivate', '--incognito', '--disable-sync', '--disable-features=msImplicitSignin,msEdgeAutoSignIn,PasswordManagerOnboarding', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const problems = [], check = (ok, msg) => { if (!ok) problems.push(msg); };
-const giveUp = setTimeout(() => { console.error(['Timed out after 60 s; unfinished: ' + [...running], ...problems].join('\n')); proc.kill(); process.exit(1); }, 60000);
+const part = process.argv.find((a) => a.startsWith('--part='))?.slice(7); // 'lessons' or 'pages'; without it, both
+const giveUp = setTimeout(() => { console.error(['Timed out after 90 s; unfinished: ' + [...running], ...problems].join('\n')); proc.kill(); process.exit(1); }, 90000);
 
 const running = new Set();
 
@@ -70,8 +71,9 @@ async function walk(name, part, width, still) {
   const t = await tab(name, width, 900, false, still);
   for (const l of part) for (let s = 1; s <= l.steps.length + 1; s++) {
     await t.go(`#/lesson/${l.id}/${s}`);
-    const r = await t.run(`(() => { const svg = document.querySelector('#scene'), b = svg.getBoundingClientRect();
+    const r = await t.run(`(async () => { const svg = document.querySelector('#scene'), b = svg.getBoundingClientRect();
       if (!svg.animationsPaused()) svg.setCurrentTime(20);
+      if (${l === part[0] && s === 1}) await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // a new tab has not drawn yet
       return { h: document.querySelector('.text h2')?.textContent, out: [...svg.querySelectorAll('text,.note rect,.packet rect')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1); }).map(e => e.textContent || e.parentNode.textContent.trim()) }; })()`);
     check(r?.h === (l.steps[s - 1]?.title ?? l.quiz[0]), `${name} ${l.id}/${s}: wrong heading ${r?.h}`);
     check(!r?.out.length, `${name} ${l.id}/${s}: clipped ${r?.out}`);
@@ -100,7 +102,7 @@ async function interact() {
   check((await t.run('location.hash')).endsWith('https/2'), 'arrow key does not advance');
   await t.go('#/lesson/https/5');
   await t.run(`[...document.querySelectorAll('.options button')].find(b => b.textContent.trim() === ${JSON.stringify(lessons.find((l) => l.id === 'https').quiz[1])}).click()`);
-  check(await t.run("localStorage.getItem('cl:done')") === '["https"]', 'progress not saved'); await t.shot('check');
+  check(await t.run("'lesson:https' in JSON.parse(localStorage.getItem('cl:progress')).done"), 'progress not saved'); await t.shot('check');
   await t.go('#/'); check(await t.run("document.querySelectorAll('a.done').length") === 1, 'map does not show progress'); await sleep(2200); await t.shot('home');
   await t.go('#/quiz');
   for (let i = 0; i < 10; i++) await t.run("document.querySelector('.options button').click(); document.querySelector('.after button').click()");
@@ -118,12 +120,81 @@ async function small() {
   const t = await tab('phone', 375, 800, true);
   await sleep(1800); await t.shot('phone-home'); await t.go('#/lesson/open-wifi/3'); await sleep(5200); await t.shot('phone-lesson');
   await t.go('#/lesson/vm-privesc/2'); await sleep(4000); await t.run('scrollTo(0, 420)'); await t.shot('phone-code');
-  for (const p of ['labs', 'quiz', 'incidents']) { await t.go('#/' + p); await sleep(800); await t.shot('phone-' + p); }
+  for (const p of ['labs', 'quiz', 'incidents', 'practice', 'mission/open-port', 'simulator/kind-invoice', 'paths', 'review', 'account', 'class', 'certificate/starter']) { await t.go('#/' + p); await sleep(800); await t.shot('phone-' + p.split('/')[0]); }
+  t.end();
+}
+
+// Solve every mission by typing, and take the best route through every incident.
+async function practise() {
+  const t = await tab('practise', 1280, 900);
+  await t.go('#/practice'); await sleep(900); await t.shot('practice');
+  for (const m of missions) {
+    await t.go('#/mission/' + m.id); await sleep(60);
+    for (const g of m.goals) {
+      const typed = g.command.includes('PID') ? "'sudo kill ' + [...document.querySelectorAll('.screen pre')].map(p => /www-data +(\\d+) 97/.exec(p.textContent)).filter(Boolean).at(-1)[1]" : JSON.stringify(g.command);
+      await t.run(`(() => { const c = document.getElementById('cmd'); c.value = ${typed}; c.form.requestSubmit(); })()`);
+      if (m.id === 'ssh-break-in' && g === m.goals[2]) { await sleep(1900); await t.shot('mission'); }
+    }
+    check(await t.run("document.querySelectorAll('.goals li.met').length") === m.goals.length && await t.run("!!document.querySelector('.solved')"), `mission ${m.id} not solved in the browser`);
+  }
+  await sleep(700); await t.shot('mission-done');
+  for (const s of scenarios) {
+    await t.go('#/simulator/' + s.id); await sleep(60);
+    for (let at = s.first, n = 0; at; n++) {
+      const c = s.stages[at].choices.find((x) => x.best); at = c.next;
+      await t.run(`[...document.querySelectorAll('.options button')].find(b => b.textContent.trim() === ${JSON.stringify(c.text)}).click()`);
+      if (s.id === 'noisy-server' && n === 1) { await sleep(1600); await t.shot('simulator'); }
+      await t.run("document.getElementById('onward').click()");
+    }
+    check(+(await t.run("document.querySelector('.ring text').textContent")) >= 90, `incident ${s.id}: best route scores low`);
+  }
+  await sleep(1100); await t.shot('simulator-end');
+  t.end();
+}
+
+// Progress made in one tab must survive a save from another.
+async function twoTabs() {
+  const [a, b] = [await tab('tab one', 900, 700), await tab('tab two', 900, 700)];
+  const finish = async (t, id) => {
+    await t.go('#/lesson/' + id + '/5');
+    await t.run(`[...document.querySelectorAll('.options button')].find(b => b.textContent.trim() === ${JSON.stringify(lessons.find((l) => l.id === id).quiz[1])}).click()`); await sleep(200);
+  };
+  await finish(a, 'hashes'); await finish(b, 'layers');
+  check(await b.run("['hashes', 'layers'].every(l => 'lesson:' + l in JSON.parse(localStorage.getItem('cl:progress')).done)"), 'one tab overwrote the progress of another');
+  a.end(); b.end();
+}
+
+// Runs last and on its own: tabs share cookies. Storage is emptied first so nothing is added to the demo accounts.
+async function accounts() {
+  const t = await tab('accounts', 1280, 900);
+  const open = async (email, name) => {
+    await t.run("localStorage.clear(); location.hash = '#/account'; location.reload()"); await sleep(900);
+    await t.run(`[...document.querySelectorAll('.demo mat-chip-option')].find(c => c.textContent.includes('${name}')).querySelector('button').click()`); await sleep(250);
+    check(await t.run("document.getElementById('email').value") === email + '@demo.test' && await t.run("document.getElementById('password').value.length") > 9, 'chip does not fill the form');
+    if (email === 'linux') await t.shot('chips');
+    await t.run("document.getElementById('enter').click()");
+    for (let i = 0; i < 60 && !(await t.run("/paths|class/.test(document.querySelector('main').dataset.url)")); i++) await sleep(100);
+  };
+  const leave = async () => {
+    await t.go('#/account'); await t.run("document.getElementById('sign-out').click()");
+    for (let i = 0; i < 50 && !(await t.run("!!document.getElementById('enter')")); i++) await sleep(100);
+    check(await t.run("JSON.stringify(JSON.parse(localStorage.getItem('cl:progress')).done)") === '{}', 'signing out leaves progress behind');
+  };
+  await open('linux', 'Lina');
+  check(/Lina/.test(await t.run("document.querySelector('.me-link').textContent")), 'demo student is not signed in'); await sleep(900); await t.shot('paths');
+  await t.go('#/certificate/linux-admin'); await sleep(200); check(/Lina Linux/.test(await t.run("document.querySelector('.holder')?.textContent")), 'certificate'); await t.shot('certificate');
+  await t.go('#/review'); await sleep(200); check(await t.run("!!document.querySelector('.options button')"), 'no review question'); await t.shot('review');
+  await t.go('#/account'); await sleep(200); await t.shot('account'); await leave(); await sleep(400);
+  check(await t.run("document.getElementById('email').value + document.getElementById('password').value") === '', 'the test browser filled in a saved login: it must not see your own profile'); await t.shot('sign-in');
+  await open('teacher', 'Tara'); await sleep(700);
+  check(await t.run("document.querySelectorAll('tbody tr').length") === 3, 'teacher does not see three students'); await t.shot('class');
+  await leave();
   t.end();
 }
 
 const half = Math.ceil(lessons.length / 2);
-await Promise.all([walk('wide', lessons.slice(0, half), 1280, false), walk('wide-still', lessons.slice(half), 1280, true), walk('narrow-still', lessons.slice(0, half), 375, true), walk('narrow', lessons.slice(half), 375, false), interact(), small()]);
+if (part !== 'pages') await Promise.all([walk('wide', lessons.slice(0, half), 1280, false), walk('wide-still', lessons.slice(half), 1280, true), walk('narrow-still', lessons.slice(0, half), 375, true), walk('narrow', lessons.slice(half), 375, false)]);
+if (part !== 'lessons') { await Promise.all([interact(), small(), practise()]); await twoTabs(); await accounts(); }
 clearTimeout(giveUp);
 const closed = new Promise((r) => { proc.once('exit', r); }); proc.kill(); await closed; await sleep(300);
 try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* temp folder; the OS cleans it */ }

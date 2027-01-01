@@ -1,5 +1,5 @@
 // Draws one lesson step as an SVG string. Movement is SMIL, so svg.pauseAnimations() pauses it.
-import { Lesson, SceneNode, Send, Step } from '../data/model';
+import { Diagram, SceneNode, Send, Step } from '../data/model';
 import { iconMarkup } from './icons';
 import { esc } from './lib';
 
@@ -13,14 +13,14 @@ const words = { bad: 'hostile or compromised', ok: 'protected', off: 'not availa
 export const stateOf = (step: Step, id: string) => states.find((k) => step[k]?.includes(id));
 
 /** One sentence about a part of the diagram, shown when the reader selects it. */
-export function describe(lesson: Lesson, step: Step, id: string): string {
+export function describe(lesson: Diagram, step: Step, id: string): string {
   const state = stateOf(step, id);
   const near = lesson.links.filter((l) => l.includes(id)).map(([a, b]) => lesson.nodes[a === id ? b : a][3]);
   return `${lesson.nodes[id][3]}${state ? ` is ${words[state]} in this step. It` : ''} connects to ${near.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`;
 }
 
 // still: no movement (reduced motion). tall: turn the drawing upright for phones.
-export function drawScene(lesson: Lesson, step: Step, still: boolean, tall: boolean): string {
+export function drawScene(lesson: Diagram, step: Step, still: boolean, tall: boolean): string {
   const place = ([x, y, ...rest]: SceneNode): SceneNode => (tall ? [y, Math.round(84 + (x - 90) * 0.85), ...rest] : [x, y, ...rest]);
   const at = (id: string) => place(lesson.nodes[id]);
   const width = tall ? 400 : 800, height = tall ? 710 : 400;

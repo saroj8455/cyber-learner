@@ -1,4 +1,5 @@
 import { linux, scripting, vm, cloud, response } from './lessons-ops';
+import { email, kube, mobile, windows } from './lessons-more';
 import { Lesson, Level, Track } from './model';
 
 // Concept lessons. Hands-on lines are in lessons-ops.ts. Shape is documented in docs/content-guide.md and enforced by tests/content.test.ts.
@@ -268,6 +269,6 @@ const core: Track[] = [
 
 const [basics, keys, web, identity, attacks, frontier] = core;
 // The order here is the order of the course.
-export const tracks: Track[] = [basics, linux, keys, web, identity, attacks, scripting, vm, cloud, response, frontier];
+export const tracks: Track[] = [basics, linux, keys, web, identity, email, mobile, attacks, scripting, vm, cloud, kube, windows, response, frontier];
 export const levels: Level[] = ['Beginner', 'Intermediate', 'Advanced'];
 export const lessons: Lesson[] = tracks.flatMap((t) => t.lessons.map((l) => ({ ...l, track: t })));

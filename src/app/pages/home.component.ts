@@ -25,7 +25,8 @@ type Filter = Level | 'All';
       <div class="col-lg-6">
         <h1>Learn security one stop at a time</h1>
         <p class="pitch">{{ lessons.length }} short lessons on {{ tracks.length }} lines, from first ideas to production incidents. Every lesson is a moving diagram you can take apart.</p>
-        <a mat-flat-button class="cta" [routerLink]="['/lesson', next().id]">{{ done().size ? 'Continue' : 'Start' }}: {{ next().title }}<app-icon name="next" /></a>
+        <a mat-flat-button class="cta me-2 mb-2" [routerLink]="['/lesson', next().id]">{{ done().size ? 'Continue' : 'Start' }}: {{ next().title }}<app-icon name="next" /></a>
+        <a mat-stroked-button class="ghost" routerLink="/practice"><app-icon name="prompt" />Practise hands-on</a>
         <div class="journey mt-4">
           <p class="mb-2"><b>{{ done().size }}</b> of {{ lessons.length }} stops completed</p>
           <div class="d-flex gap-1" aria-hidden="true">

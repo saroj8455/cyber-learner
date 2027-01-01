@@ -6,8 +6,11 @@
   "scripts": {
     "start": "ng serve",
     "build": "ng build",
-    "test": "esbuild tests/content.test.ts --bundle --platform=node --format=esm --outfile=dist/test/content.test.mjs --log-level=warning && node --test dist/test/content.test.mjs",
-    "test:browser": "node tests/browser.mjs",
+    "test": "esbuild tests/content.test.ts tests/practice.test.ts --bundle --platform=node --format=esm --outdir=dist/test --out-extension:.js=.mjs --log-level=warning && node --test dist/test/content.test.mjs dist/test/practice.test.mjs",
+    "test:browser": "npm run test:browser:lessons && npm run test:browser:pages",
+    "test:browser:lessons": "node tests/browser.mjs --part=lessons",
+    "test:browser:pages": "node tests/browser.mjs --part=pages",
+    "test:api": "node --test tests/api.mjs",
     "test:scripts": "docker compose -f tests/compose.yml run --rm scripts"
   },
   "dependencies": {

@@ -1,6 +1,6 @@
 # Architecture
 
-An Angular 17 app that runs entirely in the browser. nginx only hands over files.
+An Angular 17 app in the browser, served by nginx. Accounts add a small API and a database, described in [accounts-and-data.md](accounts-and-data.md).
 
 ```
 src/
@@ -9,10 +9,11 @@ src/
   app/
     app.component.ts    top bar, page outlet, focus after navigation
     app.routes.ts       addresses and titles
-    data/               lessons, incidents and their types
+    data/               lessons, missions, scenarios, paths, incidents and their types
     core/               scene.ts (step -> SVG), icons.ts, motion, progress, theme, storage, lib.ts
     shared/             scene, hero network, track line, page header, question, code block, icon, reveal
-    pages/              home, lesson, labs, quiz, incidents, not-found
+    pages/              one component per address
+server/                 API, schema.sql, demo data
 public/                 copied unchanged: scripts/, favicon.svg, theme.js
 ```
 
@@ -34,15 +35,27 @@ Only Bootstrap's grid and utilities stylesheets are loaded (see `angular.json`).
 | --- | --- |
 | `#/` | Line map and search |
 | `#/lesson/<id>/<step>` | A lesson step. The step after the last one is the check question |
-| `#/labs`, `#/quiz`, `#/incidents` | Other pages |
+| `#/practice` | Hub for missions, incidents, review, quiz and labs |
+| `#/mission/<id>` | Terminal mission |
+| `#/simulator/<id>` | Simulated incident |
+| `#/review`, `#/quiz`, `#/labs` | Other practice |
+| `#/paths`, `#/certificate/<path>` | Learning paths and certificates |
+| `#/incidents` | Real events from history |
+| `#/account`, `#/class` | Sign-in and backup; a teacher's classes |
 
 Each page's code loads when first opened. Hash addresses need no server rules. The router passes `id` and `step` straight into the lesson component's inputs.
 
 ## State
 
-Components use signals. `ProgressService` shares finished lessons between pages. `localStorage` holds `cl:done` (finished lesson ids), `cl:best` (best quiz score), `cl:level` (map filter) and `cl:theme`. A lesson is finished when its check question is answered correctly.
+Components use signals. `ProgressService` shares progress between pages and keeps it in `localStorage` as `cl:progress`. `AccountService` copies it to the server for signed-in readers. A lesson is finished when its check question is answered correctly.
 
 `theme.js` is a plain script that sets light or dark before the first paint. `ThemeService` switches it, for Material, Bootstrap and our own colours together.
+
+## The practice terminal
+
+`core/shell.ts` is a make-believe Linux server: files with owners and permissions, processes, services, logs and about 35 commands with pipes, quotes and redirection. It is plain data in memory. Nothing runs on the reader's computer, and nothing is sent anywhere.
+
+A mission supplies a starting world, goals that look at the world (or at what the learner has seen), and a `view()` that turns the finished goals into a diagram step.
 
 ## Diagrams
 

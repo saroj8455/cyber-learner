@@ -20,13 +20,17 @@ export interface Step {
   nocopy?: boolean;
 }
 
-export interface LessonData {
+/** What the drawing code needs. Lessons, missions and incidents all have it. */
+export interface Diagram {
   id: string;
+  nodes: Record<string, SceneNode>;
+  links: [string, string][];
+}
+
+export interface LessonData extends Diagram {
   level: Level;
   title: string;
   blurb: string;
-  nodes: Record<string, SceneNode>;
-  links: [string, string][];
   steps: Step[];
   quiz: Quiz;
 }
