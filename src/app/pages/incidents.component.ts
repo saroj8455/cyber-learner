@@ -11,7 +11,7 @@ import { RevealDirective } from '../shared/reveal.directive';
   standalone: true,
   imports: [RouterLink, IconComponent, PageHeadComponent, RevealDirective],
   template: `
-    <app-page-head icon="history" heading="Incidents" lead="Real events, and what each one taught." />
+    <app-page-head icon="history" heading="Real incidents" lead="Real events, and what each one taught." />
     <div class="container-xl px-3 px-lg-4 py-4">
       <ol class="events">
         @for (e of events; track e.title) {

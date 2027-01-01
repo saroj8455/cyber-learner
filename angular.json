@@ -39,7 +39,7 @@
           "builder": "@angular-devkit/build-angular:dev-server",
           "configurations": {
             "production": { "buildTarget": "cyber-learner:build:production" },
-            "development": { "buildTarget": "cyber-learner:build:development" }
+            "development": { "buildTarget": "cyber-learner:build:development", "proxyConfig": "proxy.conf.json" }
           },
           "defaultConfiguration": "development"
         }

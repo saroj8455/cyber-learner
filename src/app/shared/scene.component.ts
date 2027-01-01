@@ -6,7 +6,7 @@ import { DomSanitizer } from '@angular/platform-browser';
 import { animate, stagger } from 'motion';
 import { MotionService } from '../core/motion.service';
 import { describe, drawScene } from '../core/scene';
-import { Lesson, Step } from '../data/model';
+import { Diagram, Step } from '../data/model';
 import { IconComponent } from './icon.component';
 
 const PHONE = '(max-width: 560px)', STILL = '(prefers-reduced-motion: reduce)';
@@ -25,7 +25,7 @@ const PHONE = '(max-width: 560px)', STILL = '(prefers-reduced-motion: reduce)';
   `,
 })
 export class SceneComponent {
-  readonly lesson = input.required<Lesson>();
+  readonly lesson = input.required<Diagram>();
   readonly step = input.required<Step>();
   readonly paused = signal(false);
   readonly selected = signal<string | null>(null);

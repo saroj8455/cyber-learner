@@ -1,23 +1,22 @@
-import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import { animate } from 'motion';
 import { lineIcon } from '../core/icons';
 import { shuffle } from '../core/lib';
-import { MotionService } from '../core/motion.service';
 import { ProgressService } from '../core/progress.service';
 import { lessons } from '../data/lessons';
 import { Lesson } from '../data/model';
 import { IconComponent } from '../shared/icon.component';
 import { PageHeadComponent } from '../shared/page-head.component';
 import { QuestionComponent } from '../shared/question.component';
+import { RingComponent } from '../shared/ring.component';
 
 const LENGTH = 10;
 
 @Component({
   selector: 'app-quiz',
   standalone: true,
-  imports: [RouterLink, MatButtonModule, IconComponent, PageHeadComponent, QuestionComponent],
+  imports: [RouterLink, MatButtonModule, IconComponent, PageHeadComponent, QuestionComponent, RingComponent],
   template: `
     @if (current(); as l) {
       <app-page-head icon="help" heading="Mixed quiz" lead="Ten questions from anywhere on the map. No clock, no penalty." />
@@ -29,7 +28,7 @@ const LENGTH = 10;
         </div>
         <section class="panel" [style.--c]="l.track.color">
           <p class="from"><app-icon [name]="icon(l)" />{{ l.track.name }}</p>
-          <app-question [quiz]="l.quiz" (answered)="answer($event)" />
+          <app-question [quiz]="l.quiz" (answered)="answer(l, $event)" />
           @if (results()[at()] !== undefined) {
             <p class="after d-flex flex-wrap align-items-center gap-3 mt-4 mb-0">
               <button mat-flat-button color="primary" (click)="advance()">{{ at() + 1 === deck().length ? 'See result' : 'Next question' }}<app-icon name="next" /></button>
@@ -42,10 +41,7 @@ const LENGTH = 10;
       <app-page-head icon="trophy" [heading]="score() + ' out of ' + deck().length" [lead]="'Your best so far is ' + best() + '.'" />
       <div class="container-xl px-3 px-lg-4 py-4"><div class="row g-4 align-items-center">
         <div class="col-md-5 col-lg-4">
-          <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
-            <circle cx="100" cy="100" r="84" /><circle class="arc" cx="100" cy="100" r="84" pathLength="1" [attr.stroke-dasharray]="score() / deck().length + ' 1'" transform="rotate(-90 100 100)" />
-            <text x="100" y="118">{{ (100 * score()) / deck().length }}%</text>
-          </svg>
+          <app-ring [percent]="(100 * score()) / deck().length" />
         </div>
         <div class="col-md-7 col-lg-8">
           @if (missed().length) {
@@ -60,9 +56,6 @@ const LENGTH = 10;
 })
 export class QuizComponent {
   private readonly progress = inject(ProgressService);
-  private readonly motion = inject(MotionService);
-  private readonly injector = inject(Injector);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   readonly deck = signal(this.deal());
   readonly at = signal(0);
   /** One entry per answered question: was it right? */
@@ -73,13 +66,12 @@ export class QuizComponent {
   readonly current = computed<Lesson | undefined>(() => this.deck()[this.at()]);
 
   icon(l: Lesson) { return lineIcon(l.track.id); }
-  answer(correct: boolean): void { this.results.update((r) => [...r, correct]); }
+  answer(l: Lesson, correct: boolean): void { this.progress.answered(l.id, correct); this.results.update((r) => [...r, correct]); }
 
   advance(): void {
     this.at.update((i) => i + 1);
     if (this.current()) return;
     this.best.set(this.progress.best(this.score()));
-    afterNextRender(() => this.motion.run(() => animate(this.host.querySelector('.ring')!, { rotate: [-120, 0], opacity: [0, 1] }, { duration: 0.9, ease: [0.2, 0.8, 0.2, 1] })), { injector: this.injector });
   }
 
   start(): void { this.deck.set(this.deal()); this.at.set(0); this.results.set([]); }

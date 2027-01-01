@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { lineIcon } from '../core/icons';
 import { ProgressService } from '../core/progress.service';
 import { lessons } from '../data/lessons';
+import { missions } from '../data/missions';
 import { Lesson } from '../data/model';
 import { CodeBlockComponent } from '../shared/code-block.component';
 import { IconComponent } from '../shared/icon.component';
@@ -31,6 +32,7 @@ import { SceneComponent } from '../shared/scene.component';
           @for (s of [step()]; track s) { <div class="arrive"><h2>{{ s.title }}</h2><p>{{ s.body }}</p></div> }
         } @else {
           <app-question [quiz]="lesson().quiz" (answered)="answered($event)" />
+          @if (mission(); as m) { <a class="try" [routerLink]="['/mission', m.id]"><app-icon name="prompt" /><span>Now do it yourself<b>{{ m.title }}</b></span><app-icon class="ms-auto" name="next" /></a> }
         }
       </section>
 
@@ -55,6 +57,7 @@ export class LessonComponent {
   private readonly index = computed(() => lessons.findIndex((l) => l.id === this.id()));
   readonly lesson = computed(() => lessons[this.index()]);
   readonly icon = computed(() => lineIcon(this.lesson().track.id));
+  readonly mission = computed(() => missions.find((m) => m.lesson === this.id()));
   readonly following = computed<Lesson | undefined>(() => lessons[this.index() + 1]);
   /** Index of the check question, which comes after the real steps. */
   readonly last = computed(() => this.lesson().steps.length);
@@ -67,7 +70,7 @@ export class LessonComponent {
   private readonly router = inject(Router);
 
   link(i: number): (string | number)[] { return ['/lesson', this.id(), i + 1]; }
-  answered(correct: boolean): void { if (correct) this.progress.complete(this.id()); }
+  answered(correct: boolean): void { this.progress.answered(this.id(), correct); if (correct) this.progress.complete(this.id()); }
 
   @HostListener('document:keydown', ['$event'])
   onKey(e: KeyboardEvent): void {

@@ -25,6 +25,19 @@ A quick reference to the ideas in the lessons.
 - **Certificate authority**: an organisation browsers trust to confirm who controls a domain.
 - **Certificate transparency**: public logs that expose wrongly issued certificates.
 
+## Requests, cookies and sessions
+
+- **Host header attack**: the app builds links from a name the visitor chose.
+- **X-Forwarded-For**: a claim by the sender, unless your own proxy wrote it.
+- **Session hijacking**: using someone's session cookie instead of their password.
+- **Session fixation**: planting a known cookie before the victim signs in.
+- **HttpOnly, Secure, SameSite**: cookie flags against scripts, plain http and other sites.
+- **CSRF**: another site makes your browser send a request with your cookie.
+- **CORS**: headers that let other sites read answers. They loosen protection; they are not a firewall.
+- **Request smuggling**: two servers disagree where a request ends.
+- **HSTS**: tells browsers to use https only.
+- **Wireshark**: shows traffic that reaches your computer. It listens; it does not change anything.
+
 ## Identity
 
 - **Salt**: a random value per password, so equal passwords give different hashes.
