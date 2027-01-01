@@ -51,6 +51,7 @@ Start here, then read [memory.md](memory.md) for current state and next steps.
 - **Material for controls.** Theme it in `styles.scss`, and give every Material component used a line in both the light and dark lists there.
 - **Motion only through `MotionService.run()`**, which respects reduced motion and stays outside Angular's zone. Anything that moves for more than five seconds needs a pause button.
 - **Icons only from `core/icons.ts`.** Artwork must be original or openly licensed.
+- **Angular stays on version 17.** Never run `ng update` or `npm audit fix --force`; both would move it. `npm test` fails if it changes. Because 17 gets no security fixes, avoid what its known problems affect: server rendering, HttpClient, Angular's i18n, and untrusted text in templates, `innerHTML`, or SVG and MathML attributes. Keep the Content-Security-Policy strict.
 - Use standalone components, signals and `@if`/`@for`. Angular 17 does not allow `as` in `@else if`.
 - Keep it working offline: no outside fonts, icons or scripts. The Content-Security-Policy blocks inline scripts and outside hosts.
 - Write original lessons, diagrams and wording. Do not copy text, art or code from other courses, including the site that inspired this one.

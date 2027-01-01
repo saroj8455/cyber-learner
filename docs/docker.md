@@ -35,7 +35,9 @@ Set these in the shell or in a `.env` file next to `docker-compose.yml`. Git ign
 | `COOKIE_SECURE` | `false` | Set to `true` when the site is served over https |
 | `SUBNET` | `10.213.77.0/28` | Address range for the containers. Change it if it clashes with yours |
 
-**Before others can connect:** set `SEED_DEMO=false` and your own `DB_PASSWORD`, start with an empty database, put the site behind https, set `COOKIE_SECURE=true`, and upgrade Angular.
+**Before others can connect:** set `SEED_DEMO=false` and your own `DB_PASSWORD`, start with an empty database, put the site behind https, and set `COOKIE_SECURE=true`.
+
+The project stays on Angular 17, which no longer gets security fixes. That makes the other layers more important: keep the Content-Security-Policy in `nginx.conf` strict, and follow the Angular 17 rules in `AGENT.md`.
 
 ## Back up the database
 

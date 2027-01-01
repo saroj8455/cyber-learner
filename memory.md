@@ -11,7 +11,7 @@ Version 3.0 is on `main`. It added 5 terminal missions, 3 simulated incidents, 1
 ## Decisions
 
 - **Original work, not a copy.** The request was inspired by well-kept-secrets.vercel.app, an authored course by Dilum Sanjaya. This project covers the same subject with its own name, design, diagrams and text.
-- **Angular 17, Material and Bootstrap were the owner's choice.** They replaced a version without a framework. They were told that Angular 17 no longer gets security fixes and chose it anyway, so do not upgrade without asking.
+- **Angular 17, Material and Bootstrap were the owner's choice.** They replaced a version without a framework. **Angular stays strictly on 17** (owner, 2027-01-02). They know it no longer gets security fixes. Do not upgrade it, and do not suggest it again.
 - **Bootstrap grid and utilities only**, so it does not clash with Material.
 - **Motion, Lucide and Overpass** were chosen for their open licences (MIT, ISC, OFL). Notices are served at `/licenses.txt` and `/font-license.txt`.
 - **Navy station signs with one yellow accent** are the visual identity. Line colours carry the rest.
@@ -29,7 +29,7 @@ Version 3.0 is on `main`. It added 5 terminal missions, 3 simulated incidents, 1
 
 ## Known limits
 
-- `npm audit` reports problems in Angular 17 that only newer major versions fix. Most concern features not used here (server rendering, HTTP client, translations). The app avoids HttpClient for this reason. Upgrade Angular before putting the site on the public internet.
+- `npm audit` reports problems in Angular 17 that only newer major versions fix. Most concern features not used here (server rendering, HTTP client, translations). The app avoids HttpClient for this reason. Angular stays on 17, so keep avoiding the affected features: see the rules in AGENT.md.
 - Angular 17 officially supports Node 18 and 20. Docker builds with Node 20. Newer Node versions have worked locally but are unsupported.
 - English only.
 - Without an account, clearing browser data clears progress.
@@ -38,7 +38,6 @@ Version 3.0 is on `main`. It added 5 terminal missions, 3 simulated incidents, 1
 
 ## Ideas, not started
 
-- Upgrade Angular one major version at a time with `ng update`.
 - More missions and incidents, a timed challenge mode, password reset by email.
 - Translations.
 

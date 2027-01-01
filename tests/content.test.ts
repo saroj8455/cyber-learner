@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { tracks, lessons, levels } from '../src/app/data/lessons';
 import { incidents } from '../src/app/data/incidents';
 import { drawScene, describe } from '../src/app/core/scene';
@@ -36,6 +36,13 @@ test('lesson data is well formed', () => {
     assert.equal(l.quiz.length, 5, `${l.id}: quiz needs 5 items`);
     assert.equal(new Set(l.quiz.slice(1, 4)).size, 3, `${l.id}: duplicate answers`);
   }
+});
+
+test('Angular stays on version 17, as the owner decided', () => {
+  const lock = JSON.parse(readFileSync('package-lock.json', 'utf8')).packages;
+  const found = Object.entries<any>(lock).filter(([k]) => /^node_modules\/@angular\/[a-z-]+$/.test(k));
+  assert.ok(found.length >= 10);
+  for (const [name, p] of found) assert.match(p.version, /^17\./, name);
 });
 
 test('incidents point at real lessons', () => incidents.forEach((i) => assert.ok(lessons.some((l) => l.id === i[4]) && icons[i[5]], i[1])));
