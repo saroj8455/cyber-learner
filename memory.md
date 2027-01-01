@@ -2,7 +2,7 @@
 
 Current state and decisions. Update at the end of each work session; keep it short.
 
-_Last updated: 2027-01-01_
+_Last updated: 2027-01-02_
 
 ## State
 
@@ -22,6 +22,7 @@ Version 3.0 is on branch `feature/practice-and-accounts`, pushed to GitHub but n
 - **PostgreSQL behind a small Fastify API.** Chosen because users, classes and progress are related data. The API has few dependencies, and scrypt comes with Node.
 - **Roles are student and teacher only.** A teacher sees only students who joined with a code, so anyone may register as one. There is no admin.
 - **The site listens on 127.0.0.1 by default**, because the demo password is public.
+- **The loader covers the page during every API call and has no Cancel button**, at the owner's request. Time limits make sure nobody gets stuck. Errors always appear in a dialog.
 - **Docker uses a fixed network range** (`SUBNET`): this computer has run out of automatic ones.
 - **Scripts are separate files**, not only snippets, so they can be tested on real Linux. They report or back up; none changes system settings.
 - **Diagrams turn upright at 560px and below**, because labels were unreadable when shrunk.
@@ -49,3 +50,4 @@ Version 3.0 is on branch `feature/practice-and-accounts`, pushed to GitHub but n
 - 2027-01-01: Redesigned every page. Added the animated hero map, travelling trains, selectable diagram parts, and visual labs.
 - 2027-01-01: Put the project in git and published it at https://github.com/saroj8455/cyber-learner (public, branch `main`).
 - 2027-01-01: Added practice missions, incident simulator, paths, review, accounts and classes with PostgreSQL, and demo account chips on the sign-in page.
+- 2027-01-01: Added the global loader, automatic retry and error dialogs, and an account menu with Sign out in the top bar.

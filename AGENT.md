@@ -29,6 +29,7 @@ Start here, then read [memory.md](memory.md) for current state and next steps.
 | `src/app/data/scenarios.ts` | Branching incidents for the simulator |
 | `src/app/data/paths.ts`, `src/app/core/items.ts` | Learning paths and badges; lookup of everything that can be finished |
 | `src/app/core/progress.ts`, `progress.service.ts`, `account.service.ts` | Progress rules; storage; sign-in and sync |
+| `src/app/core/api.service.ts`, `loading.service.ts`, `problems.ts`, `problem.service.ts` | Calls with retry; the page-covering loader; error texts; error dialogs |
 | `server/` | API, database schema and demo data. See [docs/accounts-and-data.md](docs/accounts-and-data.md) |
 | `public/scripts/` | Bash scripts that lessons link to |
 | `src/app/data/incidents.ts`, `model.ts` | Incidents; types for all content |
@@ -56,7 +57,8 @@ Start here, then read [memory.md](memory.md) for current state and next steps.
 - `scene.component.ts` is the only place that bypasses Angular's HTML sanitizer. It is safe because the input is our own files and `drawScene` escapes text. Never pass user input there.
 - **Progress rules exist twice** and must match: `merge()` in `progress.ts` and `mergeProgress()` in `server/store.js`.
 - **Never rename an id** of a lesson, mission, incident or path: saved progress refers to it.
-- Database values are always parameters. Every route needs an input schema and, unless public, `signedIn` or `teacher`. Call the API with `api()`, not Angular's HttpClient, which has known problems in version 17.
+- Database values are always parameters. Every route needs an input schema and, unless public, `signedIn` or `teacher`. Call the API only through `ApiService.call()`, never with Angular's HttpClient, which has known problems in version 17.
+- **Every call needs a `label`** for the loader, in the reader's words. Set `repeatable` only when sending it twice does no harm. Failures are explained in `problems.ts` and shown by `ProblemService`; do not add other error messages to pages.
 - Tests must leave demo accounts unchanged and must not use the owner's browser profile.
 - Support keyboard use, phones, dark mode and reduced motion.
 - Teach defence. Show how an attack works only as far as needed to prevent or detect it.

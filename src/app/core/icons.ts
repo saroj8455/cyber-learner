@@ -1,5 +1,7 @@
 // Every icon the site uses, from Lucide (ISC licence, https://lucide.dev). Import by name so unused ones are not shipped.
 import {
+  ChevronDown,
+  CloudOff, Hourglass, SearchX, ServerCrash, TextCursorInput, WifiOff,
   AppWindow, Brain, CalendarClock, GraduationCap, Laptop, Lightbulb, LogIn, LogOut, Mail, Medal, Plus, Printer, RadioTower, Repeat, Route, Save, ShipWheel, SquareTerminal, Swords, Target, Trash2, Upload, Users,
   ArrowLeft, ArrowRight, Atom, Ban, Binary, Box, Bug, Cctv, Check, CircleCheck, CircleHelp, Cloud, Coins, Construction, Container, Copy, Cpu,
   Download, Eye, Factory, FileBadge, FileTerminal, FileText, Fingerprint, FlaskConical, Fuel, Gauge, Globe, Handshake, HeartPulse, History,
@@ -23,6 +25,9 @@ const all = {
   next: ArrowRight, back: ArrowLeft, replay: RotateCcw, pause: Pause, play: Play, check: Check, x: X, ban: Ban, alert: TriangleAlert, copy: Copy,
   download: Download, done: CircleCheck, shift: RefreshCw, binary: Binary, handshake: Handshake, gauge: Gauge, works: Construction,
   pointer: MousePointerClick, trophy: Trophy,
+  down: ChevronDown,
+  // problems
+  offline: WifiOff, unplugged: CloudOff, crash: ServerCrash, hourglass: Hourglass, form: TextCursorInput, lost: SearchX,
   // practice, paths and accounts
   route: Route, practice: Swords, prompt: SquareTerminal, target: Target, hint: Lightbulb, repeat: Repeat, calendar: CalendarClock, brain: Brain, medal: Medal,
   class: GraduationCap, users: Users, login: LogIn, logout: LogOut, save: Save, upload: Upload, print: Printer, plus: Plus, trash: Trash2,

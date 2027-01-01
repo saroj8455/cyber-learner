@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { icons } from '../src/app/core/icons';
 import { answer, dueNow, empty, finish, merge, parse } from '../src/app/core/progress';
+import { ApiError, explain, kindOf, Trouble } from '../src/app/core/problems';
 import { drawScene } from '../src/app/core/scene';
 import { complete, exec, file, makeWorld } from '../src/app/core/shell';
 import { lessons } from '../src/app/data/lessons';
@@ -95,6 +96,18 @@ test('paths and demo accounts use real items', () => {
   const block = seed.slice(seed.indexOf('const starter'), seed.indexOf('export const people'));
   for (const [, id] of block.matchAll(/'([a-z-]+)'/g)) assert.ok(names.has(id), `seed: ${id}`);
   let p = empty(); for (const i of paths[0].items) { assert.equal(finishedOn(paths[0], p), null); p = finish(p, i); } assert.ok(finishedOn(paths[0], p));
+});
+
+test('every problem has words, an icon and a safe action', () => {
+  const kinds: Trouble[] = ['offline', 'timeout', 'unreachable', 'server', 'input', 'credentials', 'expired', 'forbidden', 'missing', 'conflict', 'busy', 'file', 'page', 'unexpected'];
+  for (const k of kinds) for (const repeatable of [true, false]) {
+    const p = explain(new ApiError(k, '', 503), repeatable);
+    assert.ok(p.title && p.text && icons[p.icon], k); assert.doesNotMatch(p.title + p.text + (p.tip ?? ''), /undefined|null|fetch|HTTP/, k);
+  }
+  for (const k of ['timeout', 'unreachable', 'server'] as const) { assert.equal(explain(new ApiError(k), true).action, 'Try again'); assert.equal(explain(new ApiError(k), false).action, undefined); assert.match(explain(new ApiError(k), false).tip!, /may still have gone through/); }
+  assert.equal(explain(new ApiError('conflict', 'That email is taken.'), false).text, 'That email is taken.');
+  assert.deepEqual([400, 401, 403, 404, 409, 429, 500, 502, 503, 504, 418].map((s) => kindOf(s, 'x')), ['input', 'expired', 'forbidden', 'missing', 'conflict', 'busy', 'server', 'unreachable', 'unreachable', 'unreachable', 'server']);
+  assert.equal(kindOf(401, 'login'), 'credentials');
 });
 
 test('progress: reviews, merging and backup files', () => {

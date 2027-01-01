@@ -7,7 +7,10 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
-import { AccountService, Demo, User, api } from '../core/account.service';
+import { AccountService, Demo, User } from '../core/account.service';
+import { ApiService } from '../core/api.service';
+import { ProblemService } from '../core/problem.service';
+import { ApiError } from '../core/problems';
 import { parse } from '../core/progress';
 import { ProgressService } from '../core/progress.service';
 import { IconComponent } from '../shared/icon.component';
@@ -22,13 +25,14 @@ import { PageHeadComponent } from '../shared/page-head.component';
     <div class="container-xl px-3 px-lg-4 py-4"><div class="row g-4">
       @if (account.user(); as u) {
         <section class="col-lg-6"><div class="panel h-100">
-          <h2>Signed in</h2>
+          <h2>Signed in as {{ u.name }}</h2>
           <p>{{ u.email }}, {{ u.role }}</p>
           <p class="sync" [class.trouble]="account.sync() === 'failed'"><app-icon [name]="account.sync() === 'failed' ? 'alert' : 'cloud'" /> {{ syncText() }}</p>
           <div class="d-flex flex-wrap gap-2">
             @if (account.teaches()) { <a mat-flat-button color="primary" routerLink="/class"><app-icon name="class" />Open my classes</a> }
-            <button mat-stroked-button id="sign-out" [disabled]="busy()" (click)="run(signOut)"><app-icon name="logout" />Sign out</button>
+            <button mat-stroked-button id="sign-out" class="danger" [disabled]="busy()" (click)="run(signOut)"><app-icon name="logout" />Sign out</button>
           </div>
+          <p class="small mt-3 mb-0">Signing out saves your progress first, then clears it from this browser.</p>
         </div></section>
         <section class="col-lg-6"><div class="panel h-100">
           <h2>Classes you are in</h2>
@@ -43,7 +47,7 @@ import { PageHeadComponent } from '../shared/page-head.component';
         </div></section>
       } @else {
         <section class="col-lg-6"><div class="panel h-100">
-          <mat-button-toggle-group class="mb-4" aria-label="Sign in or create an account" hideSingleSelectionIndicator [value]="mode()" (change)="mode.set($event.value); problem.set('')">
+          <mat-button-toggle-group class="mb-4" aria-label="Sign in or create an account" hideSingleSelectionIndicator [value]="mode()" (change)="mode.set($event.value)">
             <mat-button-toggle value="in">Sign in</mat-button-toggle><mat-button-toggle value="new">Create account</mat-button-toggle>
           </mat-button-toggle-group>
           @if (mode() === 'in' && demo().length) {
@@ -96,7 +100,6 @@ import { PageHeadComponent } from '../shared/page-head.component';
           </form>
         </div></section>
       }
-      <p class="col-12 problem mb-0" role="alert">{{ problem() }}</p>
     </div></div>
   `,
 })
@@ -114,33 +117,39 @@ export class AccountComponent {
   readonly role = signal<User['role']>('student');
   readonly busy = signal(false);
   readonly sure = signal(false);
-  readonly problem = signal('');
+  private readonly problems = inject(ProblemService);
   readonly lead = computed(() => (this.account.user() ? 'Your progress follows you to every device.' : this.account.available() ? 'Sign in to keep your progress on every device.' : 'Accounts are not available right now. Everything else works.'));
   readonly syncText = computed(() => ({ saved: 'All progress is saved', saving: 'Saving', failed: 'Could not save just now. It will be tried again with your next step' })[this.account.sync()]);
 
   /** Offered by the server only while demo accounts are switched on. */
   readonly demo = signal<Demo[]>([]);
-  constructor() { api<Demo[]>('GET', 'demo').then((d) => this.demo.set(d), () => undefined); }
+  constructor() {
+    if (!this.account.user()) inject(ApiService).call<Demo[]>('GET', 'demo', { label: 'Opening your account', silent: true, repeatable: false, patience: 4000 }).then((d) => this.demo.set(d), () => undefined);
+  }
 
   fill(email?: string): void {
     const d = this.demo().find((x) => x.email === email);
-    this.email.set(d?.email ?? ''); this.password.set(d?.password ?? ''); this.problem.set('');
+    this.email.set(d?.email ?? ''); this.password.set(d?.password ?? '');
   }
 
   async run(job: () => Promise<string | void>): Promise<void> {
-    this.busy.set(true); this.problem.set('');
-    try { const said = await job(); if (said) this.snack.open(said, undefined, { duration: 3000 }); } catch (e) { this.problem.set((e as Error).message); }
-    this.busy.set(false);
+    this.busy.set(true);
+    try { const said = await job(); if (said) this.snack.open(said, undefined, { duration: 3000 }); } catch (e) { if (!(e instanceof ApiError)) throw e; /* the reader has already been told */ }
+    finally { this.busy.set(false); }
   }
   readonly enter = async () => {
     if (this.mode() === 'new') {
-      if (this.password().length < 10) throw new Error('Please use at least 10 characters for the password.');
+      const wrong = !this.name().trim() ? 'Please enter your name.' : !/^\S+@\S+\.\S+$/.test(this.email().trim()) ? 'Please enter a full email address, such as name@example.com.' : this.password().length < 10 ? 'Please use at least 10 characters for the password.' : '';
+      if (wrong) return void this.problems.tell('input', wrong);
       await this.account.register(this.name(), this.email().trim(), this.password(), this.role());
-    } else await this.account.signIn(this.email().trim(), this.password());
+    } else {
+      if (!this.email().trim() || !this.password()) return void this.problems.tell('input', 'Please enter your email and your password.');
+      await this.account.signIn(this.email().trim(), this.password());
+    }
     this.password.set('');
     this.router.navigate([this.account.teaches() ? '/class' : '/paths']);
   };
-  readonly signOut = async () => { await this.account.signOut(); return 'Signed out'; };
+  readonly signOut = async () => { await this.account.signOut(); return 'You are signed out. Your progress is saved in your account.'; };
   readonly join = async () => { await this.account.join(this.code().trim()); this.code.set(''); return 'You are in'; };
   readonly change = async () => { await this.account.changePassword(this.password(), this.next()); this.password.set(''); this.next.set(''); return 'Password changed'; };
   readonly remove = async () => { await this.account.deleteAccount(this.password()); this.password.set(''); this.sure.set(false); return 'Account deleted. Your progress is still in this browser'; };
@@ -156,7 +165,7 @@ export class AccountComponent {
     const file = input.files?.[0];
     if (!file) return;
     this.run(async () => {
-      try { if (file.size > 500_000) throw new Error(); this.progress.add(parse(await file.text())); } catch { throw new Error('That file is not a Cyber Learner backup, so nothing was changed.'); } finally { input.value = ''; }
+      try { if (file.size > 500_000) throw new Error(); this.progress.add(parse(await file.text())); } catch { return void this.problems.tell('file'); } finally { input.value = ''; }
       return 'Progress loaded';
     });
   }

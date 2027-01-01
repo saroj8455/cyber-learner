@@ -34,6 +34,10 @@ The schema is in `server/schema.sql` and runs at every start, so each statement 
 
 A missed question waits 1 day, then 3, 7, 16 and 35 days after each right answer. After the last box it counts as learned. A wrong answer sends it back to the start.
 
+## When the server does not answer
+
+`ApiService` repeats safe calls up to three times and then explains the problem. See [design.md](design.md#waiting-and-problems). If a session has ended, the reader is asked to sign in again, and their progress waits in the browser.
+
 ## Security choices
 
 - Passwords are hashed with scrypt, which is slow on purpose, with a salt for each user. They need at least 10 characters.

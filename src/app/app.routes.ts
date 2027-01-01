@@ -1,4 +1,6 @@
-import { ActivatedRouteSnapshot, Routes, UrlSegment } from '@angular/router';
+import { inject } from '@angular/core';
+import { ActivatedRouteSnapshot, Router, Routes, UrlSegment } from '@angular/router';
+import { LoadingService } from './core/loading.service';
 import { lessons } from './data/lessons';
 import { missions } from './data/missions';
 import { paths } from './data/paths';
@@ -18,7 +20,10 @@ const oneOf = (list: { id: string; title: string }[]) => ({
   title: (r: ActivatedRouteSnapshot) => site(list.find((x) => x.id === r.params['id'])!.title),
 });
 
-export const routes: Routes = [
+/** While the server is working, no link, Back button or typed address leaves the page. The change happens afterwards. */
+const waitForServer = () => !inject(Router).navigated || inject(LoadingService).idle();
+
+const pages: Routes = [
   { path: '', pathMatch: 'full', title: site('Line map'), loadComponent: () => import('./pages/home.component').then((m) => m.HomeComponent) },
   { path: 'lesson/:id', ...lessonRoute },
   { path: 'lesson/:id/:step', ...lessonRoute },
@@ -35,3 +40,5 @@ export const routes: Routes = [
   { path: 'class', title: site('My classes'), loadComponent: () => import('./pages/class.component').then((m) => m.ClassComponent) },
   { path: '**', title: site('Not found'), loadComponent: () => import('./pages/not-found.component').then((m) => m.NotFoundComponent) },
 ];
+
+export const routes: Routes = [{ path: '', canActivateChild: [waitForServer], runGuardsAndResolvers: 'always', children: pages }];

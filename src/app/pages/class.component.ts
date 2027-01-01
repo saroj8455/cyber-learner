@@ -5,7 +5,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
-import { AccountService, Member, Taught, api } from '../core/account.service';
+import { AccountService, Member, Taught } from '../core/account.service';
+import { ApiService } from '../core/api.service';
 import { items } from '../core/items';
 import { lessons } from '../data/lessons';
 import { missions } from '../data/missions';
@@ -23,11 +24,14 @@ import { PageHeadComponent } from '../shared/page-head.component';
       @if (!account.ready()) { <p class="lead">One moment</p> }
       @else if (!account.teaches()) { <h2>This page is for teachers</h2><p class="lead">Sign in with a teacher account to run a class.</p><a mat-flat-button color="primary" routerLink="/account"><app-icon name="login" />Go to sign in</a> }
       @else {
+        @if (missing()) {
+          <section class="panel mb-4"><h2>Your classes could not be loaded</h2><p>Nothing is lost. They are still on the server.</p><button mat-flat-button color="primary" (click)="refresh()"><app-icon name="replay" />Try again</button></section>
+        }
         @for (c of view(); track c.id) {
           <section class="panel mb-4">
             <div class="d-flex flex-wrap align-items-center gap-3 mb-3"><h2 class="mb-0 flex-grow-1">{{ c.name }}</h2>
               <p class="join mb-0">Students join with <b>{{ c.code }}</b></p>
-              <button mat-button class="danger" (click)="removing() === c.id ? act('DELETE', 'classes/' + c.id) : removing.set(c.id)"><app-icon name="trash" />{{ removing() === c.id ? 'Yes, delete this class' : 'Delete class' }}</button></div>
+              <button mat-button class="danger" (click)="removing() === c.id ? act('DELETE', 'classes/' + c.id, 'Deleting the class') : removing.set(c.id)"><app-icon name="trash" />{{ removing() === c.id ? 'Yes, delete this class' : 'Delete class' }}</button></div>
             @if (c.rows.length) {
               <div class="table-wrap" tabindex="0" role="region" [attr.aria-label]="'Students in ' + c.name"><table>
                 <thead><tr><th scope="col">Student</th><th scope="col">Lessons</th><th scope="col">Missions</th><th scope="col">Incidents</th><th scope="col">Quiz</th><th scope="col">Last step</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
@@ -36,7 +40,7 @@ import { PageHeadComponent } from '../shared/page-head.component';
                     <td><div class="d-flex align-items-center gap-2"><span class="gauge"><i class="proof" [style.width.%]="(100 * m.lessons) / total.lesson"></i></span>{{ m.lessons }}/{{ total.lesson }}</div></td>
                     <td>{{ m.missions }}/{{ total.mission }}</td><td>{{ m.incidents }}/{{ total.incident }}@if (m.score !== null) {, best {{ m.score }}}</td><td>{{ m.quiz === null ? 'Not yet' : m.quiz / 10 + '/10' }}</td>
                     <td>{{ m.last ? (m.last | date: 'd MMM') : 'Not started' }}</td>
-                    <td><button mat-button [attr.aria-label]="'Remove ' + m.name" (click)="act('DELETE', 'classes/' + c.id + '/members/' + m.id)">Remove</button></td></tr>
+                    <td><button mat-button [attr.aria-label]="'Remove ' + m.name" (click)="act('DELETE', 'classes/' + c.id + '/members/' + m.id, 'Removing ' + m.name)">Remove</button></td></tr>
                 }</tbody></table></div>
               @if (c.hard.length) {
                 <h3 class="mt-4"><app-icon name="target" />Worth going through together</h3>
@@ -49,7 +53,6 @@ import { PageHeadComponent } from '../shared/page-head.component';
           <mat-form-field class="find" appearance="outline" subscriptSizing="dynamic"><mat-label>Name of a new class</mat-label><input matInput name="title" id="new-class" maxlength="60" autocomplete="off" [(ngModel)]="title"></mat-form-field>
           <button mat-flat-button color="primary" type="submit" [disabled]="!title().trim()"><app-icon name="plus" />Create class</button>
         </form>
-        <p class="problem mt-3" role="alert">{{ problem() }}</p>
       }
     </div>
   `,
@@ -58,7 +61,9 @@ export class ClassComponent {
   readonly account = inject(AccountService);
   readonly classes = signal<Taught[]>([]);
   readonly title = signal('');
-  readonly problem = signal('');
+  private readonly api = inject(ApiService);
+  /** The list could not be fetched, which is not the same as having no classes. */
+  readonly missing = signal(false);
   /** Class waiting for a second click before it is deleted. */
   readonly removing = signal('');
   readonly total: Record<string, number> = { lesson: lessons.length, mission: missions.length, incident: scenarios.length };
@@ -72,13 +77,14 @@ export class ClassComponent {
     };
   }));
 
-  constructor() { effect(() => { if (this.account.teaches()) this.act('GET', 'classes'); }, { allowSignalWrites: true }); }
+  constructor() { effect(() => { if (this.account.teaches()) this.refresh(); }, { allowSignalWrites: true }); }
 
-  async act(method: string, path: string, body?: unknown): Promise<void> {
-    this.problem.set(''); this.removing.set('');
-    try { this.classes.set(await api<Taught[]>(method, path, body)); } catch (e) { this.problem.set((e as Error).message); }
+  async act(method: string, path: string, label: string, body?: unknown): Promise<boolean> {
+    this.removing.set('');
+    try { this.classes.set(await this.api.call<Taught[]>(method, path, { label, body })); return true; } catch { return false; } // the reader has already been told
   }
-  async create(): Promise<void> { await this.act('POST', 'classes', { name: this.title().trim() }); if (!this.problem()) this.title.set(''); }
+  async refresh(): Promise<void> { this.missing.set(!(await this.act('GET', 'classes', 'Getting your classes'))); }
+  async create(): Promise<void> { if (await this.act('POST', 'classes', 'Creating your class', { name: this.title().trim() })) this.title.set(''); }
 
   private row(m: Member) {
     const keys = Object.keys(m.done).filter((k) => items[k]), n = (kind: string) => keys.filter((k) => k.startsWith(kind)).length;

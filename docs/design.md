@@ -24,6 +24,26 @@ Colours are variables at the top of `src/styles.scss`, once for light and once f
 
 Readers who ask their system for reduced motion get the same content without movement. The hero map and the diagrams have pause buttons.
 
+## Waiting and problems
+
+Every call to the server covers the page with a loader: a train on a loop around the site's mark. Meanwhile clicks, keys and page changes are held back. There is no Cancel button, so every call has a time limit instead.
+
+| When | What the reader sees |
+| --- | --- |
+| Under 0.15 seconds | Nothing, so quick answers do not flicker |
+| After that | What is happening, such as "Signing you in" |
+| 4 seconds | "This is taking longer than usual" |
+| 10 seconds | "Your connection seems slow" |
+| Connection fails | "Trying again, attempt 2 of 3", for calls that are safe to repeat |
+| 15 seconds without an answer | That attempt ends. No new attempt starts after 30 seconds |
+| It still fails | A dialog that explains it, with **Try again** or **OK** |
+
+Progress is saved in the background. That covers the page only if it takes longer than 0.15 seconds, so it never swallows typing. If saving keeps failing, the dialog appears once and not after every step.
+
+Dialogs say what happened, then what to do. Technical words stay out, apart from a small error number for support. A request that may have gone through, such as creating a class, is never repeated by itself, and the dialog says to check first.
+
+All texts are in `src/app/core/problems.ts`.
+
 ## Adding to it
 
 - **An icon**: import it from `lucide` in `src/app/core/icons.ts`, give it a short name, then use `<app-icon name="..." />` or the name in a lesson.

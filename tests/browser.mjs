@@ -164,6 +164,45 @@ async function twoTabs() {
   a.end(); b.end();
 }
 
+// The loader and the error dialogs, with a pretend server so that every failure can be staged.
+async function waiting() {
+  const t = await tab('waiting', 1100, 850);
+  const until = async (what, js, ms = 4000) => { for (let i = 0; i < ms / 50; i++) { if (await t.run(js)) return true; await sleep(50); } check(false, 'waiting: ' + what); return false; };
+  const text = (sel) => t.run(`document.querySelector('${sel}')?.textContent.trim() ?? ''`);
+  const press = (label) => t.run(`[...document.querySelectorAll('.problem-dialog button')].find(b => b.textContent.trim() === '${label}').click()`);
+  const closed = () => until('dialog closes', "!document.querySelector('.problem-dialog')");
+  await t.go('#/account'); await until('demo chips', "!!document.querySelector('.demo')");
+  // __plan: what the next answers are. A number is a status, 'net' a broken connection, 'hang' never answers.
+  await t.run(`window.__plan = []; window.__calls = 0; window.fetch = (u, o) => { __calls++; const p = __plan.shift() ?? 'hang';
+    return p === 'net' ? Promise.reject(new TypeError('x')) : p === 'hang' ? new Promise((_, no) => o.signal.addEventListener('abort', () => no(o.signal.reason)))
+      : Promise.resolve(new Response(JSON.stringify(p === 200 ? { user: null } : { error: p === 409 ? 'That email already has an account. Try signing in.' : 'x' }), { status: p })); }`);
+  const signIn = (plan) => t.run(`__calls = 0; __plan = ${JSON.stringify(plan)}; (() => { for (const [id, v] of [['email', 'a@b.test'], ['password', 'wrong password']]) { const i = document.getElementById(id); i.value = v; i.dispatchEvent(new Event('input')); } document.getElementById('enter').click(); })()`);
+
+  await signIn([401]); await until('wrong password', "/did not match/.test(document.querySelector('.problem-dialog')?.textContent)"); await sleep(600); await t.shot('problem-password');
+  check((await t.run("document.querySelectorAll('.problem-dialog button').length")) === 1, 'a simple problem needs one button'); await press('OK'); await closed();
+
+  await signIn(['net', 'net', 'net', 429]);
+  await until('retry message', "/attempt 2 of 3/.test(document.querySelector('.loader-card .sub')?.textContent)"); await sleep(250); await t.shot('loader-retry');
+  await until('dialog after three tries', "!!document.querySelector('.problem-dialog')", 6000); check((await t.run('__calls')) === 3, 'not tried three times'); await sleep(600); await t.shot('problem-network');
+  await press('Try again'); await until('second dialog', "/Too many tries/.test(document.querySelector('.problem-dialog')?.textContent)"); await press('OK'); await closed();
+
+  await signIn([503, 500]); await until('recovers from 503, then explains 500', "/our side/.test(document.querySelector('.problem-dialog')?.textContent)", 6000); await press('Close'); await closed();
+
+  await signIn(['hang']); await until('loader', "!!document.querySelector('.loader-card')"); await sleep(700); await t.shot('loader');
+  check(await t.run("(() => { scrollTo(0, 0); const r = document.querySelector('.me-link').getBoundingClientRect(); return !!document.elementFromPoint(r.x + 5, r.y + 5)?.closest('.shield'); })()"), 'the page can be clicked while waiting');
+  await t.run("location.hash = '#/paths'"); await sleep(300); check(!(await t.run("!!document.querySelector('.journey-card')")), 'navigation is not held back');
+  check(await t.run("!document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))"), 'keys are not held back');
+  await until('slow message', "/longer than usual/.test(document.querySelector('.loader-card .sub')?.textContent)", 6000);
+  await until('very slow message', "/seems slow/.test(document.querySelector('.loader-card .title')?.textContent)", 8000); await t.shot('loader-slow');
+  await t.run("__plan = [409]"); await until('gives up waiting and asks again', "/already/.test(document.querySelector('.problem-dialog')?.textContent)", 9000); await press('OK');
+  await until('held navigation goes ahead', "!!document.querySelector('.journey-card')");
+
+  await t.go('#/account'); await t.run("Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })");
+  await until('form', "!!document.getElementById('enter') && !document.querySelector('.shield')", 6000);
+  await signIn(['net', 'net', 'net']); await until('offline', "/You are offline/.test(document.querySelector('.problem-dialog')?.textContent)", 6000); await press('Close'); await closed();
+  t.end();
+}
+
 // Runs last and on its own: tabs share cookies. Storage is emptied first so nothing is added to the demo accounts.
 async function accounts() {
   const t = await tab('accounts', 1280, 900);
@@ -177,7 +216,7 @@ async function accounts() {
   };
   const leave = async () => {
     await t.go('#/account'); await t.run("document.getElementById('sign-out').click()");
-    for (let i = 0; i < 50 && !(await t.run("!!document.getElementById('enter')")); i++) await sleep(100);
+    for (let i = 0; i < 50 && !(await t.run("!!document.getElementById('enter') && !document.querySelector('.shield')")); i++) await sleep(100);
     check(await t.run("JSON.stringify(JSON.parse(localStorage.getItem('cl:progress')).done)") === '{}', 'signing out leaves progress behind');
   };
   await open('linux', 'Lina');
@@ -188,13 +227,17 @@ async function accounts() {
   check(await t.run("document.getElementById('email').value + document.getElementById('password').value") === '', 'the test browser filled in a saved login: it must not see your own profile'); await t.shot('sign-in');
   await open('teacher', 'Tara'); await sleep(700);
   check(await t.run("document.querySelectorAll('tbody tr').length") === 3, 'teacher does not see three students'); await t.shot('class');
-  await leave();
+  // this time from the menu in the top bar, on a page other than the account page
+  await t.go('#/practice'); await t.run("document.querySelector('.me-link').click()"); await sleep(500); await t.shot('account-menu');
+  await t.run("document.getElementById('menu-sign-out').click()");
+  for (let i = 0; i < 50 && !(await t.run("!!document.getElementById('enter') && !document.querySelector('.shield')")); i++) await sleep(100);
+  check(/Sign in/.test(await t.run("document.querySelector('.me-link').textContent")), 'the menu does not sign out');
   t.end();
 }
 
 const half = Math.ceil(lessons.length / 2);
 if (part !== 'pages') await Promise.all([walk('wide', lessons.slice(0, half), 1280, false), walk('wide-still', lessons.slice(half), 1280, true), walk('narrow-still', lessons.slice(0, half), 375, true), walk('narrow', lessons.slice(half), 375, false)]);
-if (part !== 'lessons') { await Promise.all([interact(), small(), practise()]); await twoTabs(); await accounts(); }
+if (part !== 'lessons') { await Promise.all([interact(), small(), practise(), waiting()]); await twoTabs(); await accounts(); }
 clearTimeout(giveUp);
 const closed = new Promise((r) => { proc.once('exit', r); }); proc.kill(); await closed; await sleep(300);
 try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* temp folder; the OS cleans it */ }
